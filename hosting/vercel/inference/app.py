@@ -53,13 +53,14 @@ from analyze_recording import build_service  # noqa: E402
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 busy = Lock()
-pcm_bytes = {"heart": 160000, "lung": 480000, "abdomen": 80000}
+# Keep older WebApp deployments compatible during website/inference rollout.
+pcm_sizes = {"heart": (160_000,), "lung": (240_000, 480_000), "abdomen": (80_000,)}
 max_wav_bytes = 4 * 1024 * 1024
 
 
 @cache
 def service():
-    packages = {mode + "_package": Path(value) for mode in pcm_bytes
+    packages = {mode + "_package": Path(value) for mode in pcm_sizes
                 if (value := os.environ.get("AURISCORE_" + mode.upper() + "_PACKAGE"))}
     staged_heart = root / "heart-engineering" / "manifest.json"
     if staged_heart.is_file() and "heart_package" not in packages:
@@ -87,13 +88,13 @@ async def analysis(request: Request, mode: Literal["heart", "lung", "abdomen"],
     if not busy.acquire(blocking=False):
         raise HTTPException(429, "Analysis busy")
     try:
-        limit = pcm_bytes[mode] if audio_format == "pcm" else max_wav_bytes
+        limit = max(pcm_sizes[mode]) if audio_format == "pcm" else max_wav_bytes
         data = bytearray()
         async for chunk in request.stream():
             if len(data) + len(chunk) > limit:
                 raise HTTPException(413, "Audio too large")
             data.extend(chunk)
-        if not data or (audio_format == "pcm" and len(data) != limit):
+        if not data or (audio_format == "pcm" and len(data) not in pcm_sizes[mode]):
             raise HTTPException(400, "Incomplete audio")
         try:
             result = await run_in_threadpool(analyze, data, mode, audio_format)
