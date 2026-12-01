@@ -1,5 +1,19 @@
 # INTEGRATION.md
 
+WebApp presentation filters use the supplied 16 kHz app-v1 coefficients. The
+8 kHz mono ESP32 stream is linearly interpolated to 16 kHz inside the filter,
+then returned on the original sample clock. Heart uses a 20–600 Hz band-pass.
+Lung (100–2000 Hz) and Abdomen (100–1500 Hz) add stationary spectral noise
+reduction with 32 ms of fixed live buffering, plus causal filter group delay.
+Abdomen uses the mono stages of the supplied two-channel design. ANC requires
+a synchronized noise channel, which the current protocol does not carry.
+Filter state resets on stream breaks and organ switches. Playback and its
+waveform/spectrogram use the same temporary filtered WAV for 4, 8 and 16 kHz
+mono PCM16 inputs. Replay removes fixed buffering while preserving sample
+count and rate. Other WAVs play as supplied. Timing markers come from the
+original analyzed waveform, so filtered peaks can shift slightly. Downloads
+and private storage use the original recording.
+
 Cloud account access (2026-11-21): GET /api/device-access accepts Authorization:
 Bearer <Supabase access token> and returns only device availability/label or 403.
 The cloud WebSocket authenticate.token is that account token for the browser;

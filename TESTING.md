@@ -1,5 +1,15 @@
 # TESTING.md
 
+Organ presentation preprocessing uses generated mono PCM. At 16 kHz the
+browser implementation matches the supplied Python references sample for
+sample in PCM16 across a six-second fixture after buffering alignment. The
+Abdomen comparison isolates the mono stages with a zero noise reference in
+the Python fixture only. Tests also exercise 8 kHz packet boundaries, fresh
+filter state, delay compensation, original WAV preservation, and playback
+fallback for unsupported rates. TypeScript, changed-file lint, and the
+cloud-mode build pass. The WebApp analysis suite passes 79 tests with three
+Redis integration cases skipped. Physical listening remains unverified.
+
 Vercel release gate: GitHub Actions uses generated audio to check PCM and WAV
 for each organ, rejects anonymous requests and silent input, and reports model
 versions and prediction fields. PR checks use tracked Lung L030 and Abdomen

@@ -46,9 +46,9 @@ export function MainScreen() {
     token: "",
   });
   const [connectionAttempt, setConnectionAttempt] = useState(0);
-  const stream = usePcgStream(cloudDeviceAccess && settings.ownerId !== account.user?.id ? disconnectedSettings : settings, connectionAttempt);
-  const signalMetrics = useSignalMeter(stream);
   const [analysisMode, setAnalysisMode] = useState<AnalysisMode>("heart");
+  const stream = usePcgStream(cloudDeviceAccess && settings.ownerId !== account.user?.id ? disconnectedSettings : settings, connectionAttempt, analysisMode);
+  const signalMetrics = useSignalMeter(stream);
   const operatorToken = process.env.NEXT_PUBLIC_AURISCORE_CLOUD === "1" ? settings.token : undefined;
   const recording = useRecording(stream, analysisMode);
   useEffect(() => {
@@ -304,7 +304,7 @@ export function MainScreen() {
           </aside>
         </div>
 
-        <ResultCard phase={recording.phase} result={recording.result} error={recording.error} file={recording.file} />
+        <ResultCard phase={recording.phase} mode={analysisMode} result={recording.result} error={recording.error} file={recording.file} />
 
         <section className="auris-result" aria-labelledby="live-analysis-heading">
           <div className="auris-section-heading">

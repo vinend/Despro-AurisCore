@@ -1,16 +1,18 @@
 import { Activity, Loader2, AlertCircle } from "lucide-react";
 import type { RecordingPhase } from "@/hooks/use-recording";
-import type { OrganAnalysisResult } from "@/lib/auriscore/analysis-result";
+import type { AnalysisMode, OrganAnalysisResult } from "@/lib/auriscore/analysis-result";
 import { OrganResultView } from "./organ-result-view";
 import { RecordingPlayback } from "./recording-playback";
 
 export function ResultCard({
   phase,
+  mode,
   result,
   error,
   file,
 }: {
   phase: RecordingPhase;
+  mode: AnalysisMode;
   result: OrganAnalysisResult | null;
   error: string | null;
   file: File | null;
@@ -52,7 +54,7 @@ export function ResultCard({
         </div>
       )}
 
-      {file && <RecordingPlayback file={file} result={result} />}
+      {file && <RecordingPlayback file={file} mode={mode} result={result} />}
       {result && <OrganResultView result={result} showTimeline={!file} />}
     </section>
   );

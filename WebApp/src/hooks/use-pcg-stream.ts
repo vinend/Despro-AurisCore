@@ -9,6 +9,8 @@ import {
 } from "@/lib/auriscore/pcg-connection";
 import { DeviceConnection } from "@/lib/auriscore/device-connection";
 import { RingBuffer } from "@/lib/auriscore/ring-buffer";
+import { AppAudioPreprocessor, appAudioFilterVersion } from "@/lib/auriscore/app-audio-preprocessing";
+import type { AnalysisMode } from "@/lib/auriscore/analysis-result";
 import {
   EXPECTED_SAMPLING_RATE,
   PROTOCOL_VERSION,
@@ -37,6 +39,7 @@ export interface PcgStream {
   setIndicator?: (mode: "heart" | "lung" | "abdomen", phase: "idle" | "recording" | "processing" | "done" | "error") => void;
   commitBpm: (bpm: number) => void;
   subscribePacket: (listener: (packet: PcgPacketMsg) => void) => () => void;
+  subscribeMonitoring: (listener: (samples: ArrayLike<number> | null) => void) => () => void;
   subscribeConnection: (listener: (state: PcgConnectionState) => void) => () => void;
 }
 
@@ -48,7 +51,7 @@ export interface PcgStream {
  * seluruh pohon UI. Render React hanya terjadi saat status (1 dtk), mode,
  * atau state koneksi berubah.
  */
-export function usePcgStream(settings: { source: "mock" | "hardware"; url: string; token: string; getToken?: () => Promise<string> } = { source: "mock", url: "", token: "" }, connectionAttempt = 0): PcgStream {
+export function usePcgStream(settings: { source: "mock" | "hardware"; url: string; token: string; getToken?: () => Promise<string> } = { source: "mock", url: "", token: "" }, connectionAttempt = 0, monitorMode: AnalysisMode = "heart"): PcgStream {
   const { source, url, token, getToken } = settings;
   const [error, setError] = useState<string | null>(null);
   const [gatewayRttMs, setGatewayRttMs] = useState<number | null>(null);
@@ -62,6 +65,8 @@ export function usePcgStream(settings: { source: "mock" | "hardware"; url: strin
   const connRef = useRef<PcgConnection | DeviceConnection | null>(null);
   const modeRef = useRef<OrganMode>("mitral");
   const packetListeners = useRef(new Set<(packet: PcgPacketMsg) => void>());
+  const monitorListeners = useRef(new Set<(samples: ArrayLike<number> | null) => void>());
+  const presentation = useRef<{ mode: AnalysisMode; rate?: number; seq?: number; filter?: AppAudioPreprocessor }>({ mode: monitorMode });
   const connectionListeners = useRef(new Set<(state: PcgConnectionState) => void>());
 
   const [state, setState] = useState<PcgConnectionState>("disconnected");
@@ -70,9 +75,22 @@ export function usePcgStream(settings: { source: "mock" | "hardware"; url: strin
   const [organMode, setOrganModeState] = useState<OrganMode>("mitral");
   const [bpmDraft, setBpmDraft] = useState<number | null>(null);
 
+  const resetMonitoring = useCallback(() => {
+    presentation.current = { mode: presentation.current.mode };
+    ring.clear();
+    ring.resetSequence();
+    versionRef.current++;
+    for (const listener of monitorListeners.current) listener(null);
+  }, [ring]);
+
+  useEffect(() => {
+    presentation.current.mode = monitorMode;
+    resetMonitoring();
+  }, [monitorMode, resetMonitoring]);
+
   useEffect(() => {
     if (source === "hardware" && (!url || (!getToken && token.length < 16))) {
-      ring.clear(); ring.resetSequence();
+      resetMonitoring();
       const clear = setTimeout(() => {
         setState("disconnected"); setHello(null); setStatus(null); setError(null); setGatewayRttMs(null);
       }, 0);
@@ -90,9 +108,24 @@ export function usePcgStream(settings: { source: "mock" | "hardware"; url: strin
         }
       },
       onPacket: (msg: PcgPacketMsg) => {
-        ring.pushPacket(msg.seq, msg.samples, msg.samplingRate);
+        // The raw subscription is the sole input to recording, quality and inference.
         for (const listener of packetListeners.current) listener(msg);
-        versionRef.current += 1;
+        const previous = presentation.current;
+        if (previous.seq === undefined || msg.seq > previous.seq) {
+          if (previous.rate !== msg.samplingRate || (previous.seq !== undefined && msg.seq !== previous.seq + 1)) {
+            resetMonitoring();
+            const current = presentation.current;
+            current.rate = msg.samplingRate;
+            if (appAudioFilterVersion(current.mode, msg.samplingRate))
+              current.filter = new AppAudioPreprocessor(current.mode, msg.samplingRate);
+          }
+          const current = presentation.current;
+          current.seq = msg.seq;
+          const samples = current.filter?.process(msg.samples) ?? msg.samples;
+          ring.pushPacket(msg.seq, samples, msg.samplingRate);
+          versionRef.current++;
+          for (const listener of monitorListeners.current) listener(samples);
+        }
         // Sinkronkan label mode dari paket (menutupi reconnect dan perubahan
         // mode yang terjadi di sisi perangkat).
         if (msg.organMode !== modeRef.current) {
@@ -102,20 +135,16 @@ export function usePcgStream(settings: { source: "mock" | "hardware"; url: strin
       },
       onStatus: (msg: DeviceStatusMsg) => setStatus(msg),
       onModeAck: (msg: { organMode: OrganMode }) => {
-        // Spesifikasi seksi 9: setelah mode_ack diterima, kosongkan buffer
-        // gelombang dan perbarui label.
-        ring.clear();
+        resetMonitoring();
         modeRef.current = msg.organMode;
         setOrganModeState(msg.organMode);
       },
       onStateChange: (next: PcgConnectionState) => {
+        resetMonitoring();
         if (next === "connecting") { setHello(null); setStatus(null); setError(null); }
         setState(next);
         for (const listener of connectionListeners.current) listener(next);
         if (next === "connected") {
-          // Reconnect berhasil → reset penomoran urut yang diharapkan
-          // (seksi 7): server memulai seq dari 0 lagi.
-          ring.resetSequence();
           setBpmDraft(null);
         } else if (next === "disconnected") {
           setHello(null);
@@ -124,7 +153,7 @@ export function usePcgStream(settings: { source: "mock" | "hardware"; url: strin
       onError: (message: string) => setError(message),
       onLatency: (milliseconds: number | null) => setGatewayRttMs(milliseconds),
     };
-    ring.clear(); ring.resetSequence();
+    resetMonitoring();
     const connection = source === "hardware" ? new DeviceConnection({ url, token, getToken }, handlers)
       : new PcgConnection(resolveDeviceUrl(), handlers);
 
@@ -135,7 +164,7 @@ export function usePcgStream(settings: { source: "mock" | "hardware"; url: strin
       connection.close();
       connRef.current = null;
     };
-  }, [ring, source, url, token, getToken, connectionAttempt]);
+  }, [ring, source, url, token, getToken, connectionAttempt, resetMonitoring]);
 
   const setOrganMode = useCallback((mode: OrganMode) => {
     connRef.current?.setMode(mode);
@@ -153,6 +182,10 @@ export function usePcgStream(settings: { source: "mock" | "hardware"; url: strin
   const subscribePacket = useCallback((listener: (packet: PcgPacketMsg) => void) => {
     packetListeners.current.add(listener);
     return () => { packetListeners.current.delete(listener); };
+  }, []);
+  const subscribeMonitoring = useCallback((listener: (samples: ArrayLike<number> | null) => void) => {
+    monitorListeners.current.add(listener);
+    return () => { monitorListeners.current.delete(listener); };
   }, []);
   const subscribeConnection = useCallback((listener: (state: PcgConnectionState) => void) => {
     connectionListeners.current.add(listener);
@@ -179,6 +212,7 @@ export function usePcgStream(settings: { source: "mock" | "hardware"; url: strin
     setIndicator,
     commitBpm,
     subscribePacket,
+    subscribeMonitoring,
     subscribeConnection,
   };
 }

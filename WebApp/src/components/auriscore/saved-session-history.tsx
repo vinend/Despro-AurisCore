@@ -85,7 +85,7 @@ function SavedSessionDetails({ entry }: { entry: SavedSession }) {
   return <div className="space-y-3">
     {entry.source === heartReference.source && <ReferenceCitation />}
     {error && <p role="alert">{error}</p>}
-    {file ? <RecordingPlayback file={file} result={entry.result} />
+    {file ? <RecordingPlayback file={file} mode={entry.mode} result={entry.result} />
       : !error && <p role="status">Memuat rekaman privat…</p>}
     <OrganResultView result={entry.result} showTimeline={!file} />
   </div>;
