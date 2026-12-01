@@ -16,6 +16,7 @@ import wave
 
 RATE = 8000
 LUNG_MODEL = "EXP-L030-frame-temporal-delta"
+LUNG_SECONDS = 15
 ABDOMEN_MODEL = "EXP-A105-abdomen-crnn-specaugment-noise"
 HEART_MODEL = "H022-fold1-engineering"
 CLASSES = {"wheeze", "rhonchi", "crackle"}
@@ -37,7 +38,7 @@ def require(condition: bool, message: str) -> None:
 
 def fixtures(mode: str) -> tuple[bytes, bytes]:
     rng = random.Random(40)
-    seconds, frequency = {"lung": (30, 440), "heart": (10, 55), "abdomen": (5, 130)}[mode]
+    seconds, frequency = {"lung": (LUNG_SECONDS, 440), "heart": (10, 55), "abdomen": (5, 130)}[mode]
     pcm = b"".join(struct.pack("<h", round(
         1100 * math.sin(2 * math.pi * frequency * i / RATE) + rng.randint(-500, 500)
     )) for i in range(seconds * RATE))
@@ -112,7 +113,7 @@ def check_prediction(mode: str, kind: str, status: int, body: bytes) -> dict:
                    for key in ("score", "start_s", "end_s")}}
     require(model == LUNG_MODEL and analysis.get("model_version") == model
             and result.get("status") == "partial", f"{context}: expected L030 engineering output")
-    require(analysis.get("analyzed_duration_s") == 30
+    require(analysis.get("analyzed_duration_s") == LUNG_SECONDS
             and analysis.get("respiratory", {}).get("reason") == "model_does_not_support_phases",
             f"{kind}: unexpected duration or respiratory result")
     scores = analysis.get("class_scores", [])
@@ -125,7 +126,7 @@ def check_prediction(mode: str, kind: str, status: int, body: bytes) -> dict:
     require(any(item["maximum_frame_score"] > 0 for item in scores),
             f"{kind}: all scores are zero")
     for event in analysis.get("sound_events", []):
-        require(event["label"] in CLASSES and 0 <= event["start_s"] < event["end_s"] <= 30,
+        require(event["label"] in CLASSES and 0 <= event["start_s"] < event["end_s"] <= LUNG_SECONDS,
                 f"{kind}: invalid candidate interval")
     print(f"{context}: {model}, {len(analysis['sound_events'])} candidates, "
           f"scores={json.dumps(scores)}")

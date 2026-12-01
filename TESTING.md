@@ -1,5 +1,11 @@
 # TESTING.md
 
+Lung capture and the first live prediction window use 15 seconds of received
+audio (120,000 samples at 8 kHz). Tests check the exact WAV size, no early
+live output, the live request byte count, and capture continuity across a
+4.1-second network pause. The Vercel smoke test exercises 15-second PCM and
+WAV against L030 and checks that candidate intervals fit the input duration.
+
 Organ presentation preprocessing uses generated mono PCM. At 16 kHz the
 browser implementation matches the supplied Python references sample for
 sample in PCM16 across a six-second fixture after buffering alignment. The

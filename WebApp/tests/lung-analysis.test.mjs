@@ -39,14 +39,14 @@ test("shared and fixed Lung HTTP handlers retain structured unavailable response
   }
 });
 
-test("Lung capture uses 30 seconds of samples while Heart remains 10 seconds", async () => {
-  assert.equal(recordingDurationMs("lung"), 30000); assert.equal(recordingDurationMs("heart"), 10000);
+test("Lung capture stops after 15 seconds of samples while Heart remains 10 seconds", async () => {
+  assert.equal(recordingDurationMs("lung"), 15000); assert.equal(recordingDurationMs("heart"), 10000);
   let calls = 0;
-  const session = new RecordingSession({ async analyze(file, mode) { calls++; assert.equal(mode, "lung"); assert.equal(file.size, 480044); return unavailable(); } });
+  const session = new RecordingSession({ async analyze(file, mode) { calls++; assert.equal(mode, "lung"); assert.equal(file.size, 240044); return unavailable(); } });
   session.start("lung", "mock");
-  for (let seq = 0; seq < 600; seq++) {
+  for (let seq = 0; seq < 300; seq++) {
     session.accept({ type: "pcg_packet", seq, ts: seq * 50, samplingRate: 8000, channels: 1, organMode: "mitral", qualityFlag: "good", samples: Array(400).fill(seq % 2 ? 100 : -100) });
-    if (seq === 199) assert.equal(session.getSnapshot().phase, "recording");
+    if (seq === 298) assert.equal(session.getSnapshot().phase, "recording");
   }
   await new Promise(resolve => setTimeout(resolve, 0));
   assert.equal(calls, 1); assert.equal(session.getSnapshot().history[0].mode, "lung"); session.dispose();

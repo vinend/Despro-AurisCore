@@ -206,7 +206,7 @@ further explicit go-ahead. Use pinned HF_Lung_V1 annotations, shifted-date group
 and masked temporal sigmoid outputs. Dates do not establish patient independence;
 normalized PCM matching is not exhaustive near-duplicate verification. Keep test
 labels sealed through selection. Reuse the existing worker/envelope, require
-hash-bound approved final packages, capture Lung for 30 seconds and return null
+hash-bound approved final packages, capture Lung for 15 seconds and return null
 respiratory measurements without three complete unambiguous cycles. No disease
 classifier is introduced. See AI-Pipeline/docs/lung_training.md.
 

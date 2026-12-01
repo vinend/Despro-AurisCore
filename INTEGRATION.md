@@ -628,7 +628,7 @@ The organ-analysis-v1 envelope adds Lung and nullable lung-analysis-v1 output;
 Heart/Abdomen shapes are preserved. Older strict mode validators need updating.
 AURISCORE_LUNG_PACKAGE selects a verified package. Missing packages return HTTP503
 unavailable with analysis=null. Minimum Lung audio is five seconds, capture is
-30 seconds and API maximum remains 120 seconds. The result contains supported
+15 seconds and API maximum remains 120 seconds. The result contains supported
 classes, phase/sound intervals, uncalibrated frame scores and thresholds, nullable
 respiratory metrics with a reason, analyzed duration and model version. At least
 three complete unambiguous cycles are required. The strict schema is in
@@ -645,7 +645,8 @@ See AI-Pipeline/docs/lung_localization.md for command/output contracts.
 
 `POST /api/analysis/live?mode=heart|lung|abdomen` accepts raw mono PCM16LE at
 8 kHz (`application/octet-stream`) and an `X-AurisCore-Start-Sample` header.
-Transport windows are 10 s Heart, 30 s Lung and 5 s Abdomen. The response
+Transport windows are 10 s Heart, 15 s Lung and 5 s Abdomen. The Lung live
+endpoint expects 120,000 samples (240,000 bytes). The response
 contains `startSample`, exclusive `endSample` and the existing
 `organ-analysis-v1` as `result`. Bounds are relative to the current
 contiguous buffer; event times inside the result are relative to that window.

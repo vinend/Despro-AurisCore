@@ -5,19 +5,24 @@ import { createLiveAnalysisHandler } from "../src/lib/auriscore/live-analysis-ro
 
 const packet = (seq, value = seq) => ({ type: "pcg_packet", seq, ts: seq * 50,
   samplingRate: 8000, channels: 1, organMode: "mitral", qualityFlag: "unknown", samples: Array(400).fill(value) });
-for (const mode of ["heart", "lung", "abdomen"]) {
+for (const [mode, seconds] of [["heart", 10], ["lung", 15], ["abdomen", 5]]) {
   test(`${mode}: rolling PCM reaches the analyzer unchanged`, async () => {
     const buffer = new LivePcmWindow(mode);
-    const blocks = LIVE_WINDOW_SAMPLES[mode] / 400;
-    for (let seq = 0; seq < blocks; seq++) buffer.accept(packet(seq, seq - 1000));
-    assert.equal(buffer.take().startSample, 0);
+    const expectedSamples = seconds * 8000;
+    const blocks = expectedSamples / 400;
+    for (let seq = 0; seq < blocks - 1; seq++) buffer.accept(packet(seq, seq - 1000));
+    assert.equal(buffer.take(), null);
+    buffer.accept(packet(blocks - 1, blocks - 1 - 1000));
+    const first = buffer.take();
+    assert.equal(first.startSample, 0);
+    assert.equal(first.endSample, expectedSamples);
     assert.equal(buffer.take(), null);
     for (let seq = blocks; seq < blocks + 20; seq++) buffer.accept(packet(seq, seq - 1000));
     const next = buffer.take();
     assert.equal(next.startSample, 8000);
     const handler = createLiveAnalysisHandler(async (samples, actualMode) => {
       assert.equal(actualMode, mode);
-      assert.equal(samples.length, LIVE_WINDOW_SAMPLES[mode]);
+      assert.equal(samples.length, expectedSamples);
       assert.equal(samples[0], -980);
       assert.equal(samples.at(-1), blocks + 19 - 1000);
       return { mode };

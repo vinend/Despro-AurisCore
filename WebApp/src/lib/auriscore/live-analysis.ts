@@ -1,11 +1,12 @@
 import type { AnalysisMode } from "./analysis-result.ts";
 import type { PcgPacketMsg } from "./protocol.ts";
+import { LUNG_CAPTURE_SECONDS } from "./stream-timing.ts";
 
 export const LIVE_RATE = 8000;
 export const LIVE_HOP_SAMPLES = LIVE_RATE;
 // Outer context only. The Python backend still applies its frozen model windows.
 export const LIVE_WINDOW_SAMPLES: Record<AnalysisMode, number> = {
-  heart: 10 * LIVE_RATE, lung: 30 * LIVE_RATE, abdomen: 5 * LIVE_RATE,
+  heart: 10 * LIVE_RATE, lung: LUNG_CAPTURE_SECONDS * LIVE_RATE, abdomen: 5 * LIVE_RATE,
 };
 
 export type LiveWindow = { pcm: ArrayBuffer; startSample: number; endSample: number };

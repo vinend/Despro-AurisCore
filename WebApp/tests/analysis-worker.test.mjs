@@ -98,7 +98,7 @@ test("all three model adapters produce equivalent results from WAV and live PCM"
     try {
       const handler = createAnalysisHandler(undefined, false, (data, mode, signal) => worker.analyze(data, mode, signal));
       const liveHandler = createLiveAnalysisHandler((samples, mode, signal) => worker.analyzeLive(samples, mode, signal));
-      for (const [mode, seconds] of [["heart", 10], ["abdomen", 5], ["lung", 30]]) {
+      for (const [mode, seconds] of [["heart", 10], ["abdomen", 5], ["lung", 15]]) {
         const audio = wav(seconds);
         const form = new FormData(); form.set("mode", mode); form.set("audio", new File([audio], "fixture.wav"));
         const response = await handler(new Request("http://localhost/api/analysis", { method: "POST", body: form }));

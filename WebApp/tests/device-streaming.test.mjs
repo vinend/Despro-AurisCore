@@ -189,7 +189,7 @@ test("recording watchdog refuses absent samples without calling analysis", async
   assert.equal(session.getSnapshot().phase, "error"); assert.equal(calls, 0); session.dispose();
 });
 
-test("30-second cloud recording keeps delayed contiguous samples and aborts when audio does not return", async t => {
+test("15-second cloud recording keeps delayed contiguous samples and aborts when audio does not return", async t => {
   t.mock.timers.enable({ apis: ["Date", "setInterval"], now: 1000 });
   const uploads = [];
   const session = new RecordingSession({ analyze: async file => {
@@ -206,12 +206,12 @@ test("30-second cloud recording keeps delayed contiguous samples and aborts when
   t.mock.timers.tick(4100);
   assert.equal(session.getSnapshot().phase, "recording");
   assert.equal(session.getSnapshot().elapsedMs, 1250);
-  for (let seq = 25; seq < 600; seq++) { accept(seq); t.mock.timers.tick(50); }
+  for (let seq = 25; seq < 300; seq++) { accept(seq); t.mock.timers.tick(50); }
   await Promise.resolve();
   assert.equal(session.getSnapshot().phase, "done");
   assert.equal(uploads.length, 1);
   const wav = new DataView(await uploads[0].arrayBuffer());
-  assert.equal(wav.byteLength, 44 + 240000 * 2);
+  assert.equal(wav.byteLength, 44 + 120000 * 2);
   assert.equal(wav.getInt16(44 + 10000 * 2, true), samples(25)[0]);
 
   session.start("heart", "websocket-device");

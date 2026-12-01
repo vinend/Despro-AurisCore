@@ -148,7 +148,7 @@ have a 4 MiB audio limit.
   existing `AURISCORE_PYTHON` configured. Set `AURISCORE_TEST_REDIS_URL` to an
   isolated Redis instance to include the two-listener gateway integration test.
 - Verify with the physical ESP32 and browser on different networks. Pair each
-  with its own credential, record at least 30 seconds of synthetic Lung audio,
+  with its own credential, record 15 seconds of synthetic Lung audio,
   and confirm a versioned L030 result for both live PCM and recorded WAV.
 - Repeat with invalid credentials, a second browser, a wrong trust root, a
   device power cycle and a gateway reconnect. Confirm that a gap discards the

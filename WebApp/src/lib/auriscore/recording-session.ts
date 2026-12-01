@@ -2,10 +2,10 @@
 import { PcgCaptureBuffer, pcmToWavFile, type AudioSourceKind } from "./heart-audio-source.ts";
 import type { AnalysisMode, OrganAnalysisResult } from "./analysis-result.ts";
 import type { OrganAnalysisService } from "./organ-analysis-service.ts";
-import { LAN_AUDIO_STALL_MS } from "./stream-timing.ts";
+import { LAN_AUDIO_STALL_MS, LUNG_CAPTURE_SECONDS } from "./stream-timing.ts";
 export type RecordingPhase = "idle" | "recording" | "processing" | "done" | "error";
 export const RECORD_DURATION_MS = 10_000;
-export function recordingDurationMs(mode: AnalysisMode) { return mode === "lung" ? 30_000 : RECORD_DURATION_MS; }
+export function recordingDurationMs(mode: AnalysisMode) { return mode === "lung" ? LUNG_CAPTURE_SECONDS * 1000 : RECORD_DURATION_MS; }
 export interface HistoryEntry { id: number; ts: number; mode: AnalysisMode; source: AudioSourceKind;
   durationMs: number; result: OrganAnalysisResult }
 export interface RecordingSnapshot { phase: RecordingPhase; elapsedMs: number; error: string | null;
