@@ -14,7 +14,7 @@ export class LiveListener {
       this.worklet.connect(this.gain).connect(context.destination); await context.resume();
     } catch (error) { await this.stop(); throw error; }
   }
-  accept(samples: number[]) {
+  accept(samples: ArrayLike<number>) {
     if (!this.worklet || this.context?.state !== "running") return;
     const values = Float32Array.from(samples, sample => sample / 32768);
     this.worklet.port.postMessage({ type: "samples", samples: values }, [values.buffer]);

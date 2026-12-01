@@ -11,19 +11,18 @@ export function LiveListening({ stream }: { stream: PcgStream }) {
   const [busy, setBusy] = useState(false);
   const [volumeVal, setVolumeVal] = useState(0.5);
   const [error, setError] = useState<string | null>(null);
-  const { subscribePacket, subscribeConnection } = stream;
+  const { subscribeMonitoring } = stream;
 
   useEffect(() => {
-    const off = subscribePacket((packet) => listener.accept(packet.samples));
-    const offState = subscribeConnection((state) => {
-      if (state !== "connected") listener.reset();
+    const off = subscribeMonitoring(samples => {
+      if (samples) listener.accept(samples);
+      else listener.reset();
     });
     return () => {
       off();
-      offState();
       void listener.stop();
     };
-  }, [listener, subscribePacket, subscribeConnection]);
+  }, [listener, subscribeMonitoring]);
 
   return (
     <section
@@ -114,7 +113,7 @@ export function LiveListening({ stream }: { stream: PcgStream }) {
         </div>
 
         <p className="text-[11px] text-muted-foreground leading-relaxed">
-          Gunakan headphone untuk menghindari umpan balik akustik. Suara langsung terpisah dari rekaman asli.
+          Gunakan headphone. Suara langsung dan grafik memakai filter sesuai mode organ.
         </p>
 
         {error && (

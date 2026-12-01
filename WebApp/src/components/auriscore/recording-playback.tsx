@@ -2,37 +2,46 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Download, FileAudio } from "lucide-react";
-import type { OrganAnalysisResult } from "@/lib/auriscore/analysis-result";
-import { recordingWaveform } from "@/lib/auriscore/recording-waveform";
+import type { AnalysisMode, OrganAnalysisResult } from "@/lib/auriscore/analysis-result";
+import { recordingPresentation, recordingWaveform } from "@/lib/auriscore/recording-waveform";
 import { RecordingInspector } from "./recording-inspector";
 
-export function RecordingPlayback({ file, result }: { file: Blob; result?: OrganAnalysisResult | null }) {
+export function RecordingPlayback({ file, mode, result }: { file: Blob; mode: AnalysisMode; result?: OrganAnalysisResult | null }) {
   const audio = useRef<HTMLAudioElement>(null);
   const download = useRef<HTMLAnchorElement>(null);
   const [position, setPosition] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [decoded, setDecoded] = useState<{
-    file: Blob; wave: ReturnType<typeof recordingWaveform> | null;
+    file: Blob; mode: AnalysisMode; wave: ReturnType<typeof recordingWaveform> | null; version: string | null;
   }>();
 
   useEffect(() => {
     let current = true;
-    const url = URL.createObjectURL(file);
-    if (download.current) download.current.href = url;
+    const originalUrl = URL.createObjectURL(file);
+    let playbackUrl = originalUrl;
+    if (download.current) download.current.href = originalUrl;
     const element = audio.current;
-    if (element) element.src = url;
     void file.arrayBuffer().then(buffer => {
-      if (current) setDecoded({ file, wave: recordingWaveform(buffer) });
+      if (!current) return;
+      const playback = recordingPresentation(buffer, mode);
+      const wave = recordingWaveform(playback.buffer);
+      if (playback.version) playbackUrl = URL.createObjectURL(new Blob([playback.buffer], { type: "audio/wav" }));
+      if (element) element.src = playbackUrl;
+      setDecoded({ file, mode, wave, version: playback.version });
     }).catch(() => {
-      if (current) setDecoded({ file, wave: null });
+      if (current) {
+        if (element) element.src = originalUrl;
+        setDecoded({ file, mode, wave: null, version: null });
+      }
     });
     return () => {
       current = false;
       element?.pause();
       element?.removeAttribute("src");
-      URL.revokeObjectURL(url);
+      URL.revokeObjectURL(originalUrl);
+      if (playbackUrl !== originalUrl) URL.revokeObjectURL(playbackUrl);
     };
-  }, [file]);
+  }, [file, mode]);
 
   const fileSizeKb = Math.round(file.size / 1024);
 
@@ -51,7 +60,7 @@ export function RecordingPlayback({ file, result }: { file: Blob; result?: Organ
           className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold text-emerald-700 hover:text-emerald-800 bg-white hover:bg-emerald-50 rounded-lg border border-border/80 shadow-2xs transition-all flex-shrink-0"
         >
           <Download className="w-3.5 h-3.5" />
-          <span>Unduh WAV rekaman</span>
+          <span>Unduh WAV asli</span>
         </a>
       </div>
 
@@ -70,7 +79,9 @@ export function RecordingPlayback({ file, result }: { file: Blob; result?: Organ
           onEnded={() => setPlaying(false)}
         />
       </div>
-      {decoded?.file === file && (decoded.wave
+      {decoded?.file === file && decoded.mode === mode && decoded.version
+        && <p className="text-xs text-muted-foreground">Pemutaran dan grafik difilter · {decoded.version}</p>}
+      {decoded?.file === file && decoded.mode === mode && (decoded.wave
         ? <RecordingInspector wave={decoded.wave} result={result} playing={playing} position={position}
             onSeek={time => {
               if (!audio.current || !Number.isFinite(audio.current.duration)) return;

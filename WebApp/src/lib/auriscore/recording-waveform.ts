@@ -1,4 +1,5 @@
-import type { OrganAnalysisResult } from "./analysis-result.ts";
+import type { AnalysisMode, OrganAnalysisResult } from "./analysis-result.ts";
+import { AppAudioPreprocessor, appAudioFilterVersion } from "./app-audio-preprocessing.ts";
 
 export const recordingLabels = {
   s1: "S1", s2: "S2", s3: "Kandidat S3", s4: "Kandidat S4",
@@ -43,8 +44,7 @@ export function recordingMarks(result: OrganAnalysisResult | null | undefined, d
     .sort((a, b) => a.start_s - b.start_s);
 }
 
-/** Peak envelope of the actual PCM16 mono WAV produced by device capture. */
-export function recordingWaveform(buffer: ArrayBuffer) {
+function pcm16Layout(buffer: ArrayBuffer) {
   const view = new DataView(buffer);
   if (view.byteLength < 12 || view.getUint32(0) !== 0x52494646 || view.getUint32(8) !== 0x57415645)
     throw new Error("WAV tidak valid");
@@ -65,7 +65,25 @@ export function recordingWaveform(buffer: ArrayBuffer) {
     chunk = offset + size + size % 2;
   }
   if (!rate || !samples) throw new Error("WAV tidak memiliki sampel");
-  const { offset, count } = samples;
+  return { view, rate, ...samples };
+}
+
+/** Prepare a same-duration listening copy, preserving the original WAV bytes. */
+export function recordingPresentation(buffer: ArrayBuffer, mode: AnalysisMode) {
+  const { view, rate, offset, count } = pcm16Layout(buffer);
+  const version = appAudioFilterVersion(mode, rate);
+  if (!version) return { buffer, version };
+  const samples = Int16Array.from({ length: count }, (_, i) => view.getInt16(offset + i * 2, true));
+  const filtered = AppAudioPreprocessor.forReplay(mode, rate, samples);
+  const copy = buffer.slice(0);
+  const output = new DataView(copy);
+  for (let i = 0; i < count; i++) output.setInt16(offset + i * 2, filtered[i], true);
+  return { buffer: copy, version };
+}
+
+/** Peak envelope and spectrum of the PCM16 WAV selected for playback. */
+export function recordingWaveform(buffer: ArrayBuffer) {
+  const { view, rate, offset, count } = pcm16Layout(buffer);
   const columns = Math.min(count, 1200);
   let amplitude = 1;
   const peaks = Array.from({ length: columns }, (_, x) => {

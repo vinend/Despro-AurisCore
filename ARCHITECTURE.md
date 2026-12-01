@@ -1,5 +1,10 @@
 # ARCHITECTURE.md
 
+The WebApp has a presentation-only PCM path for live listening, live waveform
+and recorded playback. Heart uses `heart-app-v1`, Lung uses `lung-app-v1`, and
+Abdomen uses `abd-app-v1-mono`. Recording, signal quality, model inference and
+private storage receive the original PCM or WAV through their existing paths.
+
 Cloud device controls now use the existing account boundary: a verified Supabase
 session and server-provisioned assignment replace manual operator-code entry.
 The browser checks /api/device-access before opening the cloud socket and obtains
